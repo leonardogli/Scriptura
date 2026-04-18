@@ -7,161 +7,183 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
+
+  # ── Step 1: Build the Python server binary on each platform ──────────────
+  server-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Build server binary
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --noconsole --name server server.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-windows
+          path: dist/server.exe
 
-      - name: Install dependencies
-        run: pip install pyinstaller pystray pillow
+  server-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build server binary
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --noconsole --name server server.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-macos
+          path: dist/server
 
-      - name: Generate icon.ico from logo.png
+  server-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build server binary
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --noconsole --name server server.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-linux
+          path: dist/server
+
+  # ── Step 2: Build Electron app on each platform ───────────────────────────
+  build-windows:
+    needs: server-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Download server binary
+        uses: actions/download-artifact@v4
+        with:
+          name: server-windows
+          path: dist-server/
+
+      - name: Generate logo.ico
         shell: python
         run: |
           from PIL import Image
           img = Image.open("logo.png").convert("RGBA")
-          sizes = [(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)]
-          img.save("icon.ico", format="ICO", sizes=sizes)
-          print("icon.ico created")
+          img.save("logo.ico", format="ICO", sizes=[(16,16),(32,32),(48,48),(256,256)])
 
-      - name: Build Windows exe
-        run: pyinstaller scriptura.spec
-
-      - name: Zip the output folder
+      - name: Install and build
         run: |
-          cd dist
-          Compress-Archive -Path Scriptura -DestinationPath Scriptura-Windows.zip
+          pip install pillow
+          npm install
+          npm run build -- --win
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Scriptura-Windows
-          path: dist/Scriptura-Windows.zip
+          path: dist/*.exe
 
   build-macos:
+    needs: server-macos
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.11"
+          node-version: "20"
 
-      - name: Install dependencies
-        run: pip install pyinstaller pystray pillow
+      - name: Download server binary
+        uses: actions/download-artifact@v4
+        with:
+          name: server-macos
+          path: dist-server/
 
-      - name: Generate icon.icns from logo.png
+      - name: Make server executable
+        run: chmod +x dist-server/server
+
+      - name: Generate logo.icns
         shell: bash
         run: |
           python3 -c "
           import subprocess, os
           from PIL import Image
           img = Image.open('logo.png').convert('RGBA')
-          iconset = 'icon.iconset'
+          iconset = 'logo.iconset'
           os.makedirs(iconset, exist_ok=True)
-          for size in [16, 32, 64, 128, 256, 512]:
-              img.resize((size, size), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}.png')
-              img.resize((size*2, size*2), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}@2x.png')
-          subprocess.run(['iconutil', '-c', 'icns', iconset, '-o', 'icon.icns'], check=True)
-          print('icon.icns created')
+          for size in [16,32,64,128,256,512]:
+              img.resize((size,size), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}.png')
+              img.resize((size*2,size*2), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}@2x.png')
+          subprocess.run(['iconutil','-c','icns',iconset,'-o','logo.icns'], check=True)
           "
 
-      - name: Build macOS app
-        run: pyinstaller scriptura.spec
-
-      - name: Zip the .app
+      - name: Install and build
         run: |
-          cd dist
-          zip -qr Scriptura-macOS.zip Scriptura.app
+          npm install
+          npm run build -- --mac
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Scriptura-macOS
-          path: dist/Scriptura-macOS.zip
+          path: dist/*.dmg
 
   build-linux:
+    needs: server-linux
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.11"
+          node-version: "20"
 
-      - name: Install system dependencies
+      - name: Download server binary
+        uses: actions/download-artifact@v4
+        with:
+          name: server-linux
+          path: dist-server/
+
+      - name: Make server executable
+        run: chmod +x dist-server/server
+
+      - name: Install and build
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q \
-            libgtk-3-dev \
-            libappindicator3-dev \
-            gir1.2-appindicator3-0.1 \
-            python3-gi \
-            gobject-introspection \
-            libgirepository1.0-dev
+          npm install
+          npm run build -- --linux
 
-      - name: Install Python dependencies
-        run: pip install pyinstaller pystray pillow
-
-      - name: Generate icon.png
-        run: |
-          python3 -c "
-          from PIL import Image
-          img = Image.open('logo.png').convert('RGBA')
-          img.resize((256, 256), Image.LANCZOS).save('icon.png')
-          print('icon.png created')
-          "
-
-      - name: Build Linux binary
-        run: pyinstaller scriptura.spec
-
-      - name: Tar the output folder
-        run: |
-          cd dist
-          tar -czf Scriptura-Linux.tar.gz Scriptura/
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Scriptura-Linux
-          path: dist/Scriptura-Linux.tar.gz
+          path: dist/*.AppImage
 
+  # ── Step 3: Create GitHub Release ─────────────────────────────────────────
   release:
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
 
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
           files: |
-            Scriptura-Windows/Scriptura-Windows.zip
-            Scriptura-macOS/Scriptura-macOS.zip
-            Scriptura-Linux/Scriptura-Linux.tar.gz
+            Scriptura-Windows/*.exe
+            Scriptura-macOS/*.dmg
+            Scriptura-Linux/*.AppImage
           body: |
             ## Scriptura ${{ github.ref_name }}
 
-            ### Downloads
-            | Platform | File |
-            |----------|------|
-            | Windows  | `Scriptura-Windows.zip` — extract and run `Scriptura/Scriptura.exe` |
-            | macOS    | `Scriptura-macOS.zip` — extract and double-click `Scriptura.app` |
-            | Linux    | `Scriptura-Linux.tar.gz` — extract and run `Scriptura/Scriptura` |
+            | Platform | Download | Install |
+            |----------|----------|---------|
+            | Windows  | `.exe` installer | Run it — installs Scriptura |
+            | macOS    | `.dmg` | Open, drag Scriptura to Applications |
+            | Linux    | `.AppImage` | `chmod +x` then run |
 
-            ### First run
-            - **Windows:** If Defender warns about an unknown publisher, click "More info → Run anyway"
-            - **macOS:** Right-click the app → Open (first time only, to bypass Gatekeeper)
-            - **Linux:** `chmod +x Scriptura/Scriptura` then `./Scriptura/Scriptura`
-
-            The app starts a local server on port 8080 and opens the control panel in your browser automatically.
-            Right-click the system tray icon to quit.
+            On first launch the app starts automatically and opens the control panel.
+            Right-click the tray icon to access displays or quit.
