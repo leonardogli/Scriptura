@@ -74,6 +74,9 @@ jobs:
           name: server-windows
           path: dist-server/
 
+      - name: Install pillow
+        run: pip install pillow
+
       - name: Generate logo.ico
         shell: python
         run: |
@@ -85,7 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          pip install pillow
           npm install
           npm run build -- --win
 
@@ -115,7 +117,7 @@ jobs:
       - name: Generate logo.icns
         shell: bash
         run: |
-          pip3 install pillow
+          pip3 install pillow --break-system-packages
           python3 -c "
           import subprocess, os
           from PIL import Image
