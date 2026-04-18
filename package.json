@@ -1,13 +1,62 @@
 {
-  "name": "scriptura-v1",
-  "version": "1.0.0",
+  "name": "scriptura",
+  "version": "2.0.0",
   "description": "Scriptura — verse / lyrics / slides overlay system",
   "main": "main.js",
-  "type": "scripts",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "build": "electron-builder"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "build": {
+    "appId": "com.scriptura.app",
+    "productName": "Scriptura",
+    "copyright": "Scriptura v2",
+    "files": [
+      "main.js",
+      "control.html",
+      "display.html",
+      "overlay.html",
+      "stage.html",
+      "remote.html",
+      "index.html",
+      "shared.js",
+      "logo.png",
+      "state.json",
+      "config.json",
+      "README.txt"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-server/",
+        "to": "server/",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "logo.icns",
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "logo.png",
+      "category": "Utility"
+    }
+  }
 }

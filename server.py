@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Scriptura Server v1  (formerly Christ City Topaz / Aquamarine)
+Scriptura Server v3  (formerly Christ City Topaz / Aquamarine)
 Run this file, then open http://localhost:8080/control.html
 """
 
@@ -15,6 +15,12 @@ MAX_BODY_BYTES = 10 * 1024 * 1024
 # No restart needed — just open the IP shown in the terminal on any device.
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 BIND_HOST = "0.0.0.0"
+
+# ── When running as packaged Electron app, use the writable userData dir ────
+# Electron sets SCRIPTURA_DATA to app.getPath('userData') so state.json and
+# config.json are written there, not inside the read-only app bundle.
+_data_dir = os.environ.get("SCRIPTURA_DATA", os.path.dirname(os.path.abspath(__file__)))
+CONFIG_FILE = os.path.join(_data_dir, "config.json")
 
 import socket
 def get_lan_ip():
@@ -36,7 +42,7 @@ sse_clients  = []          # list of open SSE response sockets (display/overlay/
 ctrl_lock    = threading.Lock()
 ctrl_clients = []          # list of open SSE response sockets (control panel)
 
-STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json")
+STATE_FILE = os.path.join(_data_dir, "state.json")
 
 # ── Default state ──────────────────────────────────────────────────────────
 DEFAULT_STATE = {
@@ -623,7 +629,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     port = 8080
-    print(f"\n  ✦ Scriptura Server v1")
+    print(f"\n  ✦ Scriptura Server v3")
     print(f"  ✦ Listening on all network interfaces (0.0.0.0:{port})")
     print(f"")
     print(f"  ┌─ THIS COMPUTER ──────────────────────────────────────────")
