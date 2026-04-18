@@ -8,7 +8,6 @@ on:
 
 jobs:
 
-  # ── Step 1: Build the Python server binary on each platform ──────────────
   server-windows:
     runs-on: windows-latest
     steps:
@@ -57,7 +56,6 @@ jobs:
           name: server-linux
           path: dist/server
 
-  # ── Step 2: Build Electron app on each platform ───────────────────────────
   build-windows:
     needs: server-windows
     runs-on: windows-latest
@@ -66,6 +64,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
       - name: Download server binary
         uses: actions/download-artifact@v4
@@ -81,6 +82,8 @@ jobs:
           img.save("logo.ico", format="ICO", sizes=[(16,16),(32,32),(48,48),(256,256)])
 
       - name: Install and build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pip install pillow
           npm install
@@ -112,6 +115,7 @@ jobs:
       - name: Generate logo.icns
         shell: bash
         run: |
+          pip3 install pillow
           python3 -c "
           import subprocess, os
           from PIL import Image
@@ -125,6 +129,8 @@ jobs:
           "
 
       - name: Install and build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm install
           npm run build -- --mac
@@ -153,6 +159,8 @@ jobs:
         run: chmod +x dist-server/server
 
       - name: Install and build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm install
           npm run build -- --linux
@@ -162,7 +170,6 @@ jobs:
           name: Scriptura-Linux
           path: dist/*.AppImage
 
-  # ── Step 3: Create GitHub Release ─────────────────────────────────────────
   release:
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
@@ -184,6 +191,3 @@ jobs:
             | Windows  | `.exe` installer | Run it — installs Scriptura |
             | macOS    | `.dmg` | Open, drag Scriptura to Applications |
             | Linux    | `.AppImage` | `chmod +x` then run |
-
-            On first launch the app starts automatically and opens the control panel.
-            Right-click the tray icon to access displays or quit.
