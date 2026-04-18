@@ -1,0 +1,13 @@
+{
+  "name": "scriptura-v1",
+  "version": "1.0.0",
+  "description": "Scriptura — verse / lyrics / slides overlay system",
+  "main": "main.js",
+  "type": "scripts",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

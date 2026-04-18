@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>OBS Overlay — Scriptura</title>
+  <meta charset="UTF-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script>
+    const _fm = {fancy:"Playfair+Display:ital,wght@0,600;1,400",midway:"Libre+Baskerville:ital,wght@0,400;0,700;1,400",simple:"Lato:wght@300;400;700",modern:"Montserrat:wght@300;400;600",cormorant:"Cormorant+Garamond:ital,wght@0,400;1,400",garamond:"EB+Garamond:ital,wght@0,400;1,400",cinzel:"Cinzel:wght@400;600",raleway:"Raleway:wght@300;400;600",josefin:"Josefin+Sans:wght@300;400;600",crimson:"Crimson+Pro:ital,wght@0,400;1,400",spectral:"Spectral:ital,wght@0,400;1,400",poppins:"Poppins:wght@300;400;600",inter:"Inter:wght@300;400;600",nunito:"Nunito:wght@300;400;600",merriweather:"Merriweather:wght@300;400;700"};
+    const _fk=localStorage.getItem("ccc_font")||"modern";
+    const _ff=_fm[_fk]||_fm.modern;
+    document.write('<link href="https://fonts.googleapis.com/css2?family='+_ff+'&display=swap" rel="stylesheet">');
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── RESOLUTION-AWARE SIZE TOKENS ─────────────────
+       720p defaults. JS swaps to 1080p values via data-res attr.
+    ─────────────────────────────────────────────────── */
+    :root {
+      --verse-font:    'Montserrat', sans-serif;
+      --verse-style:   italic;
+      --ref-font:      'Outfit', sans-serif;
+
+      /* 720p defaults */
+      --body-w:        1280px;
+      --body-h:        720px;
+      --outer-px:      20px;
+      --outer-pb:      14px;
+      --card-pad:      7px 12px 7px 16px;
+      --card-gap:      10px;
+      --card-radius:   7px;
+      --ref-size:      9px;
+      --ref-mb:        3px;
+      --verse-size:    13px;
+      --logo-size:     58px;
+      --logo-pl:       10px;
+    }
+
+    /* 1080p overrides */
+    [data-res="1080"] {
+      --body-w:        1920px;
+      --body-h:        1080px;
+      --outer-px:      48px;
+      --outer-pb:      34px;
+      --card-pad:      18px 28px 18px 32px;
+      --card-gap:      22px;
+      --card-radius:   14px;
+      --ref-size:      18px;
+      --ref-mb:        6px;
+      --verse-size:    28px;
+      --logo-size:     150px;
+      --logo-pl:       24px;
+    }
+
+    body {
+      width:  100vw;
+      height: 100vh;
+      background: transparent;   /* OBS: transparent so only the card/image shows */
+      overflow: hidden;
+    }
+    /* bg-* classes only apply when overlay is used as a standalone display (not OBS) */
+    /* OBS overlay: bg-* classes do NOT set body background unless obs-bg-on class present */
+    body.obs-bg-on.bg-dark   { background: #080808; }
+    body.obs-bg-on.bg-blue   { background: linear-gradient(160deg, #060c1a 0%, #0b1628 60%, #06080e 100%); }
+    body.obs-bg-on.bg-warm   { background: linear-gradient(160deg, #0d0804 0%, #1a1008 60%, #0a0703 100%); }
+    body.obs-bg-on.bg-purple { background: linear-gradient(160deg, #09041a 0%, #130828 60%, #08040e 100%); }
+    body.obs-bg-on.bg-forest { background: linear-gradient(160deg, #030d06 0%, #071a0c 60%, #030a05 100%); }
+
+    /* ── CUSTOM BACKGROUND IMAGE ───────────────────────── */
+    #customBgImage {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; z-index: 0;
+      opacity: 0; transition: opacity 0.6s ease;
+      pointer-events: none;
+    }
+    #customBgImage.visible { opacity: 1; }
+
+    /* ── LOGO HEADER ──────────────────────────────────── */
+    #ccHeader {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 2.2rem;
+      z-index: 50;
+      transition: opacity 0.5s ease;
+      pointer-events: none;
+      /* Hidden by default for OBS — enable via Settings > OBS Overlay Header */
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.obs-header-on #ccHeader { opacity: 1; }
+    #ccHeader img {
+      height: 78px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 18px rgba(201,168,76,0.4));
+    }
+    #ccHeader .cc-name {
+      font-family: 'Outfit', sans-serif;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.38em;
+      text-transform: uppercase;
+      color: rgba(201,168,76,0.65);
+      margin-top: 8px;
+    }
+    #ccHeader .cc-rule {
+      width: 78vw;
+      height: 1px;
+      margin-top: 1.3rem;
+      background: linear-gradient(to right, transparent, rgba(201,168,76,0.35), transparent);
+      /* Also hidden with header */
+    }
+    body.obs-header-on.content-live #ccHeader    { opacity: 0.25; }  /* full-screen: dim while content shows */
+    body.obs-header-on.lower-third-mode #ccHeader { opacity: 0; pointer-events: none; }  /* lower-third: fully hidden */
+
+    /* ── LOWER THIRD ───────────────────────────────── */
+    #lowerThird {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      padding: 0 3vw 2.5vh 3vw;
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+
+      opacity: 0;
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #lowerThird.visible {
+      opacity: 1;
+    }
+
+    /* lower-third gets the classic slide-up */
+    body.layout-lower-third #lowerThird {
+      transform: translateY(12px);
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.layout-lower-third #lowerThird.visible { transform: translateY(0); }
+
+    /* ── VERSE CARD ─────────────────────────────────── */
+    #verseCard {
+      flex: 1;
+      background: rgba(10, 9, 8, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(201, 168, 76, 0.18);
+      border-radius: var(--card-radius);
+      padding: var(--card-pad);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      gap: var(--card-gap);
+    }
+
+    #verseCard::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(201,168,76,0.6) 30%,
+        rgba(201,168,76,0.8) 50%,
+        rgba(201,168,76,0.6) 70%,
+        transparent 100%
+      );
+      border-radius: 2px;
+    }
+
+    #verseCard::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--card-radius);
+      background: radial-gradient(ellipse at 10% 50%, rgba(201,168,76,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* ── TEXT BLOCK ──────────────────────────────────── */
+    #textBlock { flex: 1; min-width: 0; }
+
+    /* ── REFERENCE ───────────────────────────────────── */
+    #reference {
+      font-family: var(--ref-font);
+      font-weight: 500;
+      font-size: var(--ref-size);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #C9A84C;
+      margin-bottom: var(--ref-mb);
+
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.4s ease 0.1s, transform 0.4s ease 0.1s;
+    }
+    #reference.in { opacity: 1; transform: translateY(0); }
+
+    /* ── VERSE TEXT ──────────────────────────────────── */
+    #verseText {
+      font-family: var(--verse-font);
+      font-style: var(--verse-style);
+      font-weight: 400;
+      font-size: var(--verse-size);
+      line-height: 1.4;
+      color: rgba(240, 232, 212, 0.96);
+
+      white-space: pre-wrap;
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.45s ease 0.2s, transform 0.45s ease 0.2s;
+    }
+    #verseText.in { opacity: 1; transform: translateY(0); }
+
+    /* ── LOGO ────────────────────────────────────────── */
+    #logoWrap {
+      flex-shrink: 0;
+      width:  var(--logo-size);
+      height: var(--logo-size);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 1px solid rgba(201,168,76,0.15);
+      padding-left: var(--logo-pl);
+
+      opacity: 0;
+      transform: scale(0.88);
+      transition: opacity 0.5s ease 0.15s, transform 0.5s ease 0.15s;
+    }
+    #logoWrap.in { opacity: 1; transform: scale(1); }
+
+    #logo {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      image-rendering: -webkit-optimize-contrast;
+    }
+
+    /* ── FULL SCREEN LAYOUT ──────────────────────────── */
+    #fullScreen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 160px 10vw 80px;
+
+      opacity: 0;
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    #fullScreen.visible { opacity: 1; }
+
+    #fullScreenCard {
+      background: rgba(10, 9, 8, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(201, 168, 76, 0.22);
+      border-radius: 18px;
+      padding: 52px 64px;
+      max-width: 900px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+
+    /* Gold accent lines top and bottom */
+    #fullScreenCard::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 10%; right: 10%;
+      height: 2px;
+      background: linear-gradient(to right, transparent, rgba(201,168,76,0.7), transparent);
+      border-radius: 2px;
+    }
+    #fullScreenCard::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 10%; right: 10%;
+      height: 2px;
+      background: linear-gradient(to right, transparent, rgba(201,168,76,0.7), transparent);
+      border-radius: 2px;
+    }
+
+    #fsReference {
+      font-family: var(--ref-font);
+      font-weight: 500;
+      font-size: clamp(0.75rem, 1.5vw, 1.4rem);
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #C9A84C;
+
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.4s ease 0.1s, transform 0.4s ease 0.1s;
+    }
+    #fsReference.in { opacity: 1; transform: translateY(0); }
+
+    #fsVerseText {
+      font-family: var(--verse-font);
+      font-style: var(--verse-style);
+      font-weight: 400;
+      font-size: clamp(1.6rem, 3.8vw, 5rem);
+      line-height: 1.55;
+      color: rgba(240, 232, 212, 0.96);
+
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.45s ease 0.2s, transform 0.45s ease 0.2s;
+    }
+    #fsVerseText.in { opacity: 1; transform: translateY(0); }
+
+    #fsLogo {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+      margin-top: 8px;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.5s ease 0.25s, transform 0.5s ease 0.25s;
+    }
+    #fsLogo.in { opacity: 0.55; transform: scale(1); }
+
+    /* ── BACKGROUND THEMES ───────────────────────────── */
+    body.bg-dark   #verseCard,
+    body.bg-dark   #fullScreenCard { background: rgba(10, 9, 8, 0.82); }
+    body.bg-blue   #verseCard,
+    body.bg-blue   #fullScreenCard { background: rgba(8, 15, 40, 0.88); }
+    body.bg-warm   #verseCard,
+    body.bg-warm   #fullScreenCard { background: rgba(26, 10, 2, 0.88); }
+    body.bg-purple #verseCard,
+    body.bg-purple #fullScreenCard { background: rgba(16, 5, 32, 0.88); }
+    body.bg-forest      #verseCard,
+    body.bg-forest      #fullScreenCard { background: rgba(4, 16, 8, 0.88); }
+    body.bg-midnight    #verseCard,
+    body.bg-midnight    #fullScreenCard { background: rgba(8, 8, 30, 0.88); }
+    body.bg-crimson-bg  #verseCard,
+    body.bg-crimson-bg  #fullScreenCard { background: rgba(26, 4, 4, 0.88); }
+    body.bg-teal      #verseCard, body.bg-teal      #fullScreenCard { background: rgba(4, 40, 38, 0.88); }
+    body.bg-navy      #verseCard, body.bg-navy      #fullScreenCard { background: rgba(6, 15, 40, 0.88); }
+    body.bg-charcoal  #verseCard, body.bg-charcoal  #fullScreenCard { background: rgba(28, 28, 28, 0.88); }
+    body.bg-dusk      #verseCard, body.bg-dusk      #fullScreenCard { background: rgba(30, 8, 22, 0.88); }
+    body.bg-rose      #verseCard, body.bg-rose      #fullScreenCard { background: rgba(40, 5, 18, 0.88); }
+    body.bg-olive     #verseCard, body.bg-olive     #fullScreenCard { background: rgba(22, 28, 5, 0.88); }
+    body.bg-amber     #verseCard, body.bg-amber     #fullScreenCard { background: rgba(40, 22, 4, 0.88); }
+    body.bg-sand      #verseCard, body.bg-sand      #fullScreenCard { background: rgba(30, 24, 10, 0.88); }
+    body.bg-steel     #verseCard, body.bg-steel     #fullScreenCard { background: rgba(10, 18, 30, 0.88); }
+    body.bg-sage      #verseCard, body.bg-sage      #fullScreenCard { background: rgba(8, 28, 22, 0.88); }
+
+    /* ── TEXT SIZES ──────────────────────────────────── */
+    body.ts-small  #verseText { font-size: clamp(0.6rem, 1.2vw, 1.5rem); }
+    body.ts-medium #verseText { font-size: clamp(0.75rem, 1.5vw, 1.9rem); }
+    body.ts-large  #verseText { font-size: clamp(0.9rem,  1.85vw, 2.3rem); }
+    body.ts-xl     #verseText { font-size: clamp(1.1rem,  2.3vw, 3.0rem); }
+    body.ts-small  #lowerRef  { font-size: clamp(0.45rem, 0.7vw, 0.85rem); }
+    body.ts-medium #lowerRef  { font-size: clamp(0.5rem,  0.85vw, 1.0rem); }
+    body.ts-large  #lowerRef  { font-size: clamp(0.55rem, 1.0vw, 1.2rem); }
+    body.ts-xl     #lowerRef  { font-size: clamp(0.65rem, 1.2vw, 1.5rem); }
+
+    /* ── TEXT SIZE OVERRIDES (fullscreen layout) ──────── */
+    body.ts-small  #fsVerseText { font-size: clamp(1.1rem, 2.4vw, 3rem); }
+    body.ts-medium #fsVerseText { font-size: clamp(1.4rem, 3.1vw, 4rem); }
+    body.ts-large  #fsVerseText { font-size: clamp(1.7rem, 3.8vw, 5rem); }
+    body.ts-xl     #fsVerseText { font-size: clamp(2.1rem, 5.0vw, 6.5rem); }
+
+    /* ── TITLE / REFERENCE SIZE OVERRIDES ─────────────── */
+    body.tr-small  #reference,  body.tr-small  #fsReference { font-size: clamp(0.4rem,  0.7vw,  0.75rem); letter-spacing: 0.08em; }
+    body.tr-medium #reference,  body.tr-medium #fsReference { font-size: clamp(0.5rem,  0.9vw,  1.0rem);  letter-spacing: 0.10em; }
+    body.tr-large  #reference,  body.tr-large  #fsReference { font-size: clamp(0.65rem, 1.1vw,  1.3rem);  letter-spacing: 0.10em; }
+    body.tr-xl     #reference,  body.tr-xl     #fsReference { font-size: clamp(0.85rem, 1.4vw,  1.7rem);  letter-spacing: 0.08em; }
+
+    /* ── EXTRA LAYOUT MODES ──────────────────────────────── */
+    /* lower-minimal: thin bar, no card bg, just text */
+    body.layout-lower-minimal #lowerThird { padding: 0 2vw 1.5vh; }
+    body.layout-lower-minimal #verseCard {
+      background: rgba(0,0,0,0.55); border: none; border-radius: 4px;
+      backdrop-filter: blur(8px); padding: 8px 14px 8px 18px;
+    }
+    body.layout-lower-minimal #verseCard::before { width: 2px; }
+    body.layout-lower-minimal #reference { font-size: clamp(0.5rem,0.8vw,0.9rem); }
+    body.layout-lower-minimal #verseText { font-size: clamp(0.65rem,1.3vw,1.6rem); }
+    body.layout-lower-minimal #logoWrap  { width: 40px; height: 40px; }
+
+    /* center-card: centered floating card — position set by JS */
+    body.layout-center-card #lowerThird {
+      bottom: auto; top: 50%; left: 8%; right: 8%;
+      align-items: center;
+      transform: translateY(-50%);
+    }
+
+    /* top-third: slides in from top — position set by JS */
+    body.layout-top-third #lowerThird {
+      bottom: auto; top: 0; left: 0; right: 0;
+      align-items: flex-start;
+      transform: translateY(0);
+    }
+
+    /* side-panel: left side vertical strip — position set by JS */
+    body.layout-side-panel #lowerThird {
+      bottom: 5%; top: 5%; left: 0; right: auto; width: 28%;
+      flex-direction: column; align-items: stretch;
+      padding: 2vh 1.5vw;
+      transform: translateX(0);
+    }
+    body.layout-side-panel #verseCard { flex-direction: column; align-items: flex-start; height: 100%; }
+    body.layout-side-panel #logoWrap { border-left: none; border-top: 1px solid rgba(201,168,76,0.15); padding-left: 0; padding-top: 12px; margin-top: 12px; }
+
+    /* ── DISPLAY IMAGE OVERLAY ───────────────────────────── */
+    #displayImageWrap {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.5s ease;
+      pointer-events: none; z-index: 10;
+    }
+    #displayImageWrap.visible { opacity: 1; }
+    #displayImageEl {
+      max-width: 90%; max-height: 80%;
+      object-fit: contain;
+      border-radius: 6px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    #displayImageCaption {
+      margin-top: 16px;
+      font-family: var(--ref-font, "Outfit", sans-serif);
+      font-size: clamp(0.8rem, 1.6vw, 1.6rem);
+      color: rgba(237,230,211,0.92);
+      text-align: center;
+      max-width: 80%;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    }
+
+    /* ── TEXT SHADOW / OUTLINE ──────────────────────────────── */
+    body.text-shadow-on #verseText,
+    body.text-shadow-on #fsVerseText,
+    body.text-shadow-on #ltText,
+    body.text-shadow-on #reference,
+    body.text-shadow-on #fsReference {
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.9);
+    }
+    body.text-outline-on #verseText,
+    body.text-outline-on #fsVerseText,
+    body.text-outline-on #ltText,
+    body.text-outline-on #reference,
+    body.text-outline-on #fsReference {
+      -webkit-text-stroke: 1px rgba(0,0,0,0.8);
+    }
+
+    /* ── VIDEO BACKGROUND ──────────────────────────────────── */
+    #customBgVideo {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; z-index: 0;
+      opacity: 0; transition: opacity 0.6s ease;
+      pointer-events: none;
+    }
+    #customBgVideo.visible { opacity: 1; }
+
+    /* ── CUSTOM SLIDE OVERLAY ──────────────────────────────── */
+    #customSlideOverlay {
+      position: fixed; inset: 0; z-index: 60;
+      opacity: 0; transition: opacity 0.5s ease;
+      pointer-events: none;
+    }
+    #customSlideOverlay.active { opacity: 1; }
+
+    /* ── CCLI DISCLAIMER ──────────────────────────────────── */
+    #ccliBar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(9px, 1vw, 13px);
+      color: rgba(255,255,255,0.28);
+      text-align: center;
+      padding: 4px 16px 6px;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+    }
+    #ccliBar.visible { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- Christ City Logo Header -->
+  <div id="ccHeader">
+    <img src="logo.png" alt="Christ City Church" onerror="this.style.display='none'">
+    <span class="cc-name">Christ City Church</span>
+    <div class="cc-rule"></div>
+  </div>
+
+  <img id="customBgImage" src="" alt="">
+  <video id="customBgVideo" src="" loop muted playsinline></video>
+  <div id="customSlideOverlay"></div>
+  <div id="displayImageWrap">
+    <img id="displayImageEl" src="" alt="">
+    <div id="displayImageCaption"></div>
+  </div>
+  <div id="lowerThird">
+    <div id="verseCard">
+      <div id="textBlock">
+        <div id="reference"></div>
+        <div id="verseText"></div>
+      </div>
+      <div id="logoWrap">
+        <img id="logo" src="logo.png" alt="" onerror="document.getElementById('logoWrap').style.display='none'">
+      </div>
+    </div>
+  </div>
+
+  <div id="fullScreen">
+    <div id="fullScreenCard">
+      <div id="fsReference"></div>
+      <div id="fsVerseText"></div>
+      <img id="fsLogo" src="logo.png" alt="" onerror="this.style.display='none'">
+    </div>
+  </div>
+
+  <div id="ccliBar"></div>
+
+  <script src="shared.js"></script>
+  <script>
+    const API = "http://" + window.location.host + "/api";
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+
+    // ── State ──────────────────────────────────────────────────
+    let currentVerse      = "";
+    let currentTranslation= "kjv";
+    let currentBg         = "dark";
+    let currentSize       = "large";
+    let currentTitleSize  = "medium";
+    let currentFont       = "modern";
+    let currentResolution = "720";
+    let currentCustom     = null;
+    let isVisible         = false;
+    let isAnimating       = false;
+    let currentLayout     = "full-screen";
+
+    // ── Layout helpers ─────────────────────────────────────────
+    function applyResolution(res) {
+      document.documentElement.setAttribute("data-res", res === "1080" ? "1080" : "720");
+    }
+    let customFontInjected = false;
+    function injectCustomFont() {
+      if (customFontInjected) return;
+      const style = document.createElement('style');
+      style.textContent = `@font-face { font-family: 'ChurchCustom'; src: url('http://${window.location.host}/custom_font') format('woff2'); font-weight: normal; font-style: normal; }`;
+      document.head.appendChild(style);
+      customFontInjected = true;
+    }
+    function applyFont(key) {
+      if (key === 'custom') injectCustomFont();
+      const f = FONTS[key] || FONTS.modern;
+      document.documentElement.style.setProperty("--verse-font",  f.family);
+      document.documentElement.style.setProperty("--verse-style", f.style);
+      document.documentElement.style.setProperty("--ref-font",    f.refFont);
+    }
+    function applyBg(bg) {
+      // OBS overlay: NEVER set body background — body stays transparent
+      // Only update card backgrounds via the bg-* class (CSS targets cards, not body)
+      document.body.className = document.body.className.replace(/\bbg-\S+/g, "").trim() + " bg-" + bg;
+      currentBg = bg;
+      // Remove any solid background that may have been applied to body directly
+      document.body.style.background = 'transparent';
+    }
+    function applySize(size) {
+      document.body.className = document.body.className.replace(/\bts-\S+/g, "").trim() + " ts-" + size;
+      currentSize = size;
+    }
+    function applyTitleSize(size) {
+      document.body.className = document.body.className.replace(/\btr-\S+/g, "").trim() + " tr-" + size;
+      currentTitleSize = size;
+    }
+
+    // ── Card helpers ───────────────────────────────────────────
+    function applyCardColor(color) {
+      const vc = document.getElementById("verseCard");
+      const fc = document.getElementById("fullScreenCard");
+      const bg = cardBg(color, 0.88);
+      if (vc) vc.style.background = bg;
+      if (fc) fc.style.background = bg;
+    }
+    function applyCardPosition(pos) {
+      const lt = document.getElementById("lowerThird");
+      if (!pos || pos.x === null) {
+        lt.style.cssText = "left:0;right:0;bottom:0;top:auto;width:auto;height:auto";
+      } else {
+        lt.style.left   = pos.x + "%";
+        lt.style.top    = pos.y + "%";
+        lt.style.bottom = "auto";
+        lt.style.right  = "auto";
+        lt.style.width  = (pos.w != null ? pos.w : 65) + "%";
+        lt.style.height = (pos.h && pos.h !== "auto") ? pos.h + "%" : "auto";
+      }
+    }
+
+    // ── Show / hide ────────────────────────────────────────────
+    function applyLayoutToLowerThird() {
+      const lt = document.getElementById("lowerThird");
+      if (!lt) return;
+      // Reset all inline positioning
+      lt.style.top = ""; lt.style.bottom = ""; lt.style.left = "";
+      lt.style.right = ""; lt.style.width = ""; lt.style.transform = "";
+      lt.style.flexDirection = ""; lt.style.alignItems = "";
+      switch (currentLayout) {
+        case "lower-third":
+          lt.style.bottom = "0"; lt.style.left = "0"; lt.style.right = "0";
+          break;
+        case "lower-minimal":
+          lt.style.bottom = "0"; lt.style.left = "0"; lt.style.right = "0";
+          break;
+        case "center-card":
+          lt.style.bottom = "auto"; lt.style.top = "50%";
+          lt.style.left = "8%"; lt.style.right = "8%";
+          lt.style.transform = "translateY(-50%)";
+          lt.style.alignItems = "center";
+          break;
+        case "top-third":
+          lt.style.bottom = "auto"; lt.style.top = "0";
+          lt.style.left = "0"; lt.style.right = "0";
+          lt.style.alignItems = "flex-start";
+          break;
+        case "side-panel":
+          lt.style.bottom = "5%"; lt.style.top = "5%";
+          lt.style.left = "0"; lt.style.right = "auto";
+          lt.style.width = "28%";
+          lt.style.flexDirection = "column";
+          lt.style.alignItems = "stretch";
+          break;
+      }
+    }
+
+    function showOverlay() {
+      const isFS = currentLayout === "full-screen";
+      const isLT = !isFS;
+      document.body.classList.add("content-live");
+      // Remove all layout classes then apply current
+      ["lower-third","lower-minimal","center-card","top-third","side-panel"].forEach(l =>
+        document.body.classList.remove("layout-" + l)
+      );
+      if (isLT) {
+        document.body.classList.add("layout-" + currentLayout);
+        applyLayoutToLowerThird();
+      }
+      document.getElementById("fullScreen").classList.toggle("visible", isFS);
+      document.getElementById("lowerThird").classList.toggle("visible", isLT);
+      document.getElementById("logoWrap").classList.toggle("in", isLT);
+      isVisible = true;
+    }
+    function hideOverlay() {
+      document.body.classList.remove("content-live", "lower-third-mode");
+      document.getElementById("lowerThird").classList.remove("visible");
+      document.getElementById("logoWrap").classList.remove("in");
+      document.getElementById("fullScreen").classList.remove("visible");
+      // Restore card visibility in case image-only mode hid it
+      const vc = document.getElementById("verseCard");
+      const fc = document.getElementById("fullScreenCard");
+      if (vc) vc.style.display = "";
+      if (fc) fc.style.display = "";
+      isVisible = false;
+    }
+
+    // ── Update content (verse or custom text) ─────────────────
+    async function updateContent(data) {
+      if (isAnimating) return;
+      isAnimating = true;
+      try {
+        const refEl  = document.getElementById("reference");
+        const textEl = document.getElementById("verseText");
+        const card   = document.getElementById("verseCard");
+        const fsCard = document.getElementById("fullScreenCard");
+        refEl.classList.remove("in");
+        textEl.classList.remove("in");
+        await delay(350);
+
+        let refText = "", bodyText = "";
+        if (data.isCustom) {
+          refText  = (data.customTitle   || "").toUpperCase();
+          bodyText =  data.customSubtitle || "";
+        } else {
+          const result = await fetchVerse(data.verse, data.translation || "kjv").catch(() => null);
+          if (!result) return;
+          refText  = result.ref.toUpperCase();
+          bodyText = result.text;
+        }
+
+        // Image-only mode: hide the text card entirely when no title or body
+        const imageOnly = data.isCustom && !refText && !bodyText && data.customImage;
+        if (card)   card.style.display   = imageOnly ? "none" : "";
+        if (fsCard) fsCard.style.display = imageOnly ? "none" : "";
+
+        if (!imageOnly) {
+          refEl.innerText  = refText;
+          textEl.innerText = bodyText;
+          document.getElementById("fsReference").innerText = refText;
+          document.getElementById("fsVerseText").innerText = bodyText;
+
+          await delay(50);
+          refEl.classList.add("in");
+          textEl.classList.add("in");
+          ["fsReference", "fsVerseText", "fsLogo"].forEach(id => {
+            document.getElementById(id).classList.remove("in");
+          });
+          await delay(50);
+          ["fsReference", "fsVerseText", "fsLogo"].forEach(id => {
+            document.getElementById(id).classList.add("in");
+          });
+        }
+      } finally {
+        isAnimating = false;
+      }
+    }
+
+    // ── Apply style state (text + card) ───────────────────────
+    function applyStyleState(data) {
+      const textEls = ["verseText", "fsVerseText", "ltText", "reference", "fsReference"].map(id => document.getElementById(id)).filter(Boolean);
+      if (data.textBold   !== undefined) textEls.forEach(el => el.style.fontWeight = data.textBold   ? "700" : "400");
+      if (data.textItalic !== undefined) textEls.forEach(el => el.style.fontStyle  = data.textItalic ? "italic" : "normal");
+      textEls.forEach(el => el.style.color = data.textColor || "");
+
+      if (data.cardOpacity !== undefined) {
+        const op = data.cardOpacity / 100;
+        const bg = cardBg(data.cardColor || "", op);
+        ["verseCard", "fullScreenCard"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.background = bg;
+        });
+      }
+      if (data.cardBorder !== undefined) {
+        const vc = document.getElementById("verseCard");
+        if (vc) vc.style.borderColor = data.cardBorder ? "rgba(201,168,76,0.18)" : "transparent";
+      }
+      if (data.fadeSpeed !== undefined) {
+        const ms = [0,50,100,150,200,350,450,600,750,900,1200][data.fadeSpeed] || 350;
+        document.querySelectorAll("#reference,#verseText,#logoWrap,#fsReference,#fsVerseText,#fsLogo").forEach(el => {
+          el.style.transition = el.style.transition.replace(/[\d.]+s/g, (ms / 1000).toFixed(2) + "s");
+        });
+      }
+    }
+
+    // ── Apply logo state ───────────────────────────────────────
+    function applyLogoState(data) {
+      const lw = document.getElementById("logoWrap");
+      const fl = document.getElementById("fsLogo");
+      if (data.logoVisible !== undefined) {
+        if (lw) lw.style.display = data.logoVisible ? "" : "none";
+        if (fl) fl.style.display = data.logoVisible ? "" : "none";
+      }
+      if (data.logoSize !== undefined && lw) {
+        lw.style.width  = data.logoSize + "px";
+        lw.style.height = data.logoSize + "px";
+      }
+    }
+
+    // ── Apply custom background image ──────────────────────────
+    function applyBgImage(data) {
+      const imgEl = document.getElementById("customBgImage");
+      if (!imgEl) return;
+      if (data.customImage && data.isCustom) {
+        imgEl.src = data.customImage;
+        imgEl.classList.add("visible");
+      } else {
+        imgEl.classList.remove("visible");
+        imgEl.src = "";
+      }
+    }
+
+    // ── Apply video background ──────────────────────────────────
+    function applyVideoBg(data) {
+      const vidEl = document.getElementById("customBgVideo");
+      if (!vidEl) return;
+      const dv = data.displayVideo;
+      if (dv && dv.active && dv.video) {
+        if (vidEl.src !== dv.video) { vidEl.src = dv.video; vidEl.load(); vidEl.play().catch(() => {}); }
+        // Scriptura v2: honor loop / muted flags (default true if absent)
+        vidEl.loop  = (dv.loop  !== false);
+        vidEl.muted = (dv.muted !== false);
+        vidEl.classList.add("visible");
+      } else {
+        vidEl.classList.remove("visible"); vidEl.pause();
+        // Scriptura v1: fully clear src so nothing can re-surface
+        if (vidEl.src) { vidEl.removeAttribute("src"); vidEl.load(); }
+      }
+    }
+
+    // ── Text shadow / outline ───────────────────────────────────
+    function applyTextEffects(data) {
+      document.body.classList.toggle("text-shadow-on", !!data.textShadow);
+      document.body.classList.toggle("text-outline-on", !!data.textOutline);
+    }
+
+    // ── Custom slide WYSIWYG renderer ───────────────────────────
+    let lastSlideKey = '';
+    function applyCustomSlide(data) {
+      const overlay = document.getElementById("customSlideOverlay");
+      if (!overlay) return;
+      const slide = data.customSlide;
+      if (!slide || !slide.layers || !slide.layers.length) {
+        overlay.classList.remove("active");
+        overlay.innerHTML = '';
+        lastSlideKey = '';
+        return;
+      }
+      const key = JSON.stringify(slide);
+      if (key === lastSlideKey) return;
+      lastSlideKey = key;
+
+      overlay.innerHTML = '';
+      if (slide.background && slide.background !== 'transparent') {
+        overlay.style.background = slide.background;
+      } else {
+        overlay.style.background = '';
+      }
+
+      slide.layers.forEach(layer => {
+        const el = document.createElement('div');
+        el.style.position = 'absolute';
+        el.style.left = layer.x + '%';
+        el.style.top = layer.y + '%';
+        el.style.opacity = (layer.opacity || 100) / 100;
+
+        if (layer.type === 'text') {
+          const fk = layer.fontKey || 'modern';
+          const font = FONTS[fk] || FONTS.modern;
+          el.style.color = layer.color || '#f0e8d4';
+          // Scriptura v1 WYSIWYG: scale fontSize by actual viewport width,
+          // treating layer.fontSize as "pixels at 1920px reference width".
+          const vpW = window.innerWidth || 1920;
+          el.style.fontSize = ((layer.fontSize || 32) * vpW / 1920) + 'px';
+          el.style.fontFamily = font.family;
+          el.style.fontStyle = font.style;
+          el.style.whiteSpace = 'nowrap';
+          el.style.textShadow = '0 2px 12px rgba(0,0,0,0.8)';
+          el.style.fontWeight = '400';
+          el.textContent = layer.content || '';
+        } else if (layer.type === 'shape') {
+          // Scriptura v1: editor uses w/h; accept both.
+          el.style.width = ((layer.w != null ? layer.w : layer.width) || 20) + '%';
+          el.style.height = ((layer.h != null ? layer.h : layer.height) || 12) + '%';
+          el.style.background = layer.color || '#C9A84C';
+          el.style.borderRadius = (layer.borderRadius || 6) + 'px';
+        } else if (layer.type === 'circle') {
+          el.style.width = ((layer.w != null ? layer.w : layer.width) || 20) + '%';
+          el.style.height = ((layer.h != null ? layer.h : layer.height) || 20) + '%';
+          el.style.background = layer.color || '#C9A84C';
+          el.style.borderRadius = '50%';
+        } else if (layer.type === 'line') {
+          el.style.width = ((layer.w != null ? layer.w : layer.width) || 80) + '%';
+          el.style.height = Math.max(((layer.h != null ? layer.h : layer.height) || 0.5), 0.5) + '%';
+          el.style.background = layer.color || '#ffffff';
+          el.style.minHeight = '2px';
+        } else if (layer.type === 'image' && layer.imgData) {
+          el.style.width = ((layer.w != null ? layer.w : layer.width) || 30) + '%';
+          el.style.height = ((layer.h != null ? layer.h : layer.height) || 20) + '%';
+          if (layer.rotation) el.style.transform = `rotate(${layer.rotation}deg)`;
+          const img = document.createElement('img');
+          img.src = layer.imgData;
+          img.style.width = '100%';
+          img.style.height = '100%';
+          img.style.objectFit = 'contain';
+          img.style.display = 'block';
+          el.appendChild(img);
+        }
+        overlay.appendChild(el);
+      });
+
+      overlay.classList.add("active");
+      // Hide normal content when slide is active
+      document.getElementById("lowerThird").classList.remove("visible");
+      document.getElementById("fullScreen").classList.remove("visible");
+    }
+
+    // ── Process a state snapshot (from SSE or initial poll) ───
+    async function applyState(data) {
+      // Visibility
+      if ((data.overlayVisible !== undefined ? data.overlayVisible : data.visible) && !isVisible) showOverlay();
+      else if (!(data.overlayVisible !== undefined ? data.overlayVisible : data.visible) && isVisible) hideOverlay();
+
+      // Layout
+      if (data.overlayLayout && data.overlayLayout !== currentLayout) {
+        currentLayout = data.overlayLayout;
+        if (isVisible) showOverlay();
+      }
+      // Appearance
+      if (data.font       && data.font       !== currentFont)       { currentFont = data.font; applyFont(currentFont); }
+      if (data.background && data.background !== currentBg)         applyBg(data.background);
+      if (data.textSize   && data.textSize   !== currentSize)       applySize(data.textSize);
+      if (data.titleSize  && data.titleSize  !== currentTitleSize)  applyTitleSize(data.titleSize);
+      if (data.resolution && data.resolution !== currentResolution) { currentResolution = data.resolution; applyResolution(currentResolution); }
+      if (data.cardColor  !== undefined)                            applyCardColor(data.cardColor || "");
+      applyCardPosition(data.cardPosition || null);
+      applyStyleState(data);
+      applyLogoState(data);
+      applyBgImage(data);
+      applyVideoBg(data);
+      applyTextEffects(data);
+      applyCustomSlide(data);
+      applyCCLI(data);
+
+      // Display image
+      (function() {
+        const diw = document.getElementById("displayImageWrap");
+        const die = document.getElementById("displayImageEl");
+        const dic = document.getElementById("displayImageCaption");
+        if (!diw) return;
+        const di = data.displayImage;
+        if (di && di.active && di.image) {
+          if (die) die.src = di.image;
+          if (dic) dic.textContent = di.caption || "";
+          diw.classList.add("visible");
+        } else {
+          diw.classList.remove("visible");
+          // Scriptura v1: also null the src/caption so no ghost image can reappear
+          if (die) die.src = "";
+          if (dic) dic.textContent = "";
+        }
+      })();
+
+      // Content
+      const newTrans   = data.translation || "kjv";
+      const contentKey = [data.verse || "", newTrans, data.isCustom ? "1" : "0", data.customTitle || "", data.customSubtitle || ""].join("|");
+      const oldKey     = [currentVerse, currentTranslation, currentCustom ? "1" : "0", currentCustom?.title || "", currentCustom?.subtitle || ""].join("|");
+      if (contentKey !== oldKey) {
+        currentVerse       = data.verse || "";
+        currentTranslation = newTrans;
+        currentCustom      = data.isCustom ? { title: data.customTitle, subtitle: data.customSubtitle } : null;
+        await updateContent(data);
+        if ((data.overlayVisible !== undefined ? data.overlayVisible : data.visible) && !isVisible) showOverlay();
+      }
+    }
+
+
+    // ── CCLI disclaimer ───────────────────────────────────
+    function applyCCLI(data) {
+      const bar = document.getElementById('ccliBar');
+      if (!bar) return;
+      if (data.ccli && data.ccli.enabled && data.ccli.text) {
+        bar.textContent = data.ccli.text;
+        bar.classList.add('visible');
+      } else {
+        bar.classList.remove('visible');
+      }
+    }
+    // ── SSE connection (instant push from server) ──────────────
+    function connectSSE() {
+      const es = new EventSource(`${API.replace("/api", "")}/api/events`);
+      es.onmessage = async e => {
+        try { await applyState(JSON.parse(e.data)); } catch {}
+      };
+      es.onerror = () => {
+        es.close();
+        setTimeout(connectSSE, 3000);  // reconnect after 3 s
+      };
+    }
+
+    // Scriptura v2: fetch full state on load so refresh restores everything
+    // that was active. SSE alone only pushes on mutation.
+    async function loadInitialState() {
+      try {
+        const r = await fetch(`${API}/state`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const data = await r.json();
+        await applyState(data);
+      } catch {}
+    }
+
+    // ── Boot ───────────────────────────────────────────────────
+    applyFont(currentFont);
+    applyBg(currentBg);
+    if (!document.body.classList.contains('obs-bg-on')) document.body.style.background = 'transparent';
+    applySize(currentSize);
+    applyTitleSize(currentTitleSize);
+    applyResolution(currentResolution);
+    applyCustomLogo();  // from shared.js
+    // Apply initial layout class so CSS is correct before first content arrives
+    ["lower-third","lower-minimal","center-card","top-third","side-panel"].forEach(l =>
+      document.body.classList.remove("layout-" + l)
+    );
+    if (currentLayout !== "full-screen") document.body.classList.add("layout-" + currentLayout);
+    // OBS header setting
+    if (localStorage.getItem('ccc_obs_header') === 'true') {
+      document.body.classList.add('obs-header-on');
+    }
+    // OBS background setting
+    if (localStorage.getItem('ccc_obs_bg') === 'true') {
+      document.body.classList.add('obs-bg-on');
+    } else {
+      document.body.style.background = 'transparent';
+    }
+    // Listen for setting changes from control panel (storage event)
+    window.addEventListener('storage', e => {
+      if (e.key === 'ccc_obs_header') {
+        document.body.classList.toggle('obs-header-on', e.newValue === 'true');
+      }
+      if (e.key === 'ccc_obs_bg') {
+        const on = e.newValue === 'true';
+        document.body.classList.toggle('obs-bg-on', on);
+        if (!on) document.body.style.background = 'transparent';
+        else applyBg(currentBg);
+      }
+    });
+    connectSSE();
+    loadInitialState();  </script>
+
+</body>
+</html>

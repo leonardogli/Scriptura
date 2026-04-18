@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Scriptura</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f0f0f;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .box {
+      text-align: center;
+    }
+
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #4a6bff;
+      color: white;
+      cursor: pointer;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #3a57d6;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="box">
+    <h1>Scriptura</h1>
+    <p>App is running ✔</p>
+
+    <!-- Opens your real control panel -->
+    <button onclick="openControl()">Open Control Panel</button>
+  </div>
+
+  <script>
+    function openControl() {
+      window.location.href = "http://localhost:8080/control.html";
+    }
+  </script>
+</body>
+</html>

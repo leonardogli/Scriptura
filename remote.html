@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Scriptura Remote</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{height:100%;background:#0c0b09;color:#EDE6D3;font-family:'Outfit',sans-serif;overflow:hidden;touch-action:manipulation}
+    body{display:flex;flex-direction:column;user-select:none}
+
+    .top{padding:16px 20px;border-bottom:1px solid rgba(201,168,76,0.12);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+    .logo{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:#C9A84C}
+    .status{display:flex;align-items:center;gap:6px;font-size:11px;color:#5a5446}
+    .dot{width:7px;height:7px;border-radius:50%;background:#5a5446}
+    .dot.live{background:#5aab6e}
+
+    .current{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;text-align:center;overflow:hidden;min-height:0}
+    .cur-ref{font-family:'Outfit',sans-serif;font-size:14px;font-weight:500;color:#C9A84C;letter-spacing:0.2em;text-transform:uppercase;margin-bottom:8px}
+    .cur-text{font-family:'Playfair Display',serif;font-style:italic;font-size:clamp(1rem,4vw,1.6rem);line-height:1.5;color:rgba(240,232,212,0.9);max-height:50vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+    .controls{padding:16px 20px;border-top:1px solid rgba(201,168,76,0.12);flex-shrink:0;display:flex;flex-direction:column;gap:10px}
+    .btn-row{display:flex;gap:8px}
+    .btn{flex:1;padding:16px;border-radius:10px;border:none;font-family:'Outfit',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent}
+    .btn:active{transform:scale(0.96)}
+    .btn-prev,.btn-next{background:#1c1a16;color:#C9A84C;border:1px solid rgba(201,168,76,0.2)}
+    .btn-send{background:#C9A84C;color:#0c0b09}
+    .btn-hide{background:#1c1a16;color:#b85555;border:1px solid rgba(184,85,85,0.2)}
+    .btn-show{background:#1c1a16;color:#5aab6e;border:1px solid rgba(90,171,110,0.3)}
+    .btn-small{padding:12px;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span class="logo">✦ Scriptura Remote</span>
+    <div class="status"><div class="dot" id="rDot"></div><span id="rStatus">Connecting…</span></div>
+  </div>
+
+  <div class="current">
+    <div class="cur-ref" id="rRef">—</div>
+    <div class="cur-text" id="rText">Connecting to server…</div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-row">
+      <button class="btn btn-prev" onclick="rPost('/api/verse',getPrevVerse())">← Prev</button>
+      <button class="btn btn-next" onclick="rPost('/api/verse',getNextVerse())">Next →</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-hide btn-small" id="rToggle" onclick="rPost('/api/toggle',{})">Hide</button>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://' + location.host + '/api';
+    let lastState = {};
+
+    async function rPost(path, body) {
+      try {
+        await fetch(API.replace('/api','') + path, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(body || {})
+        });
+      } catch {}
+    }
+
+    function getPrevVerse() {
+      // Send empty — control panel handles verse navigation
+      // For remote, we use the toggle and rely on operator for verse selection
+      return {};
+    }
+    function getNextVerse() { return {}; }
+
+    function applyState(d) {
+      lastState = d;
+      document.getElementById('rDot').className = 'dot' + (d.visible ? ' live' : '');
+      document.getElementById('rStatus').textContent = d.visible ? 'LIVE' : 'Hidden';
+      document.getElementById('rRef').textContent = d.isCustom ? (d.customTitle || 'Custom') : (d.verse || '—');
+      document.getElementById('rText').textContent = d.isCustom ? (d.customSubtitle || '') : (d.verse || 'No content');
+
+      const btn = document.getElementById('rToggle');
+      if (d.visible) {
+        btn.textContent = 'Hide'; btn.className = 'btn btn-hide btn-small';
+      } else {
+        btn.textContent = 'Show'; btn.className = 'btn btn-show btn-small';
+      }
+
+      // Fetch actual verse text for display
+      if (!d.isCustom && d.verse) {
+        fetchVerseText(d.verse, d.translation || 'kjv');
+      }
+    }
+
+    async function fetchVerseText(ref, trans) {
+      try {
+        const r = await fetch(`https://bible-api.com/${encodeURIComponent(ref)}?translation=${trans}`);
+        const d = await r.json();
+        if (d.text) {
+          document.getElementById('rRef').textContent = (d.reference || ref).toUpperCase();
+          document.getElementById('rText').textContent = d.text.trim();
+        }
+      } catch {}
+    }
+
+    function connectSSE() {
+      const es = new EventSource(API.replace('/api','') + '/api/events');
+      es.onmessage = e => { try { applyState(JSON.parse(e.data)); } catch {} };
+      es.onerror = () => { es.close(); setTimeout(connectSSE, 3000); };
+    }
+    connectSSE();
+  </script>
+</body>
+</html>

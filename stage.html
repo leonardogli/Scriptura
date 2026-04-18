@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Stage — Scriptura</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script>
+    const _fm = {fancy:"Playfair+Display:ital,wght@0,600;1,400",midway:"Libre+Baskerville:ital,wght@0,400;0,700;1,400",simple:"Lato:wght@300;400;700",modern:"Montserrat:wght@300;400;600",cormorant:"Cormorant+Garamond:ital,wght@0,400;1,400",garamond:"EB+Garamond:ital,wght@0,400;1,400",cinzel:"Cinzel:wght@400;600",raleway:"Raleway:wght@300;400;600",josefin:"Josefin+Sans:wght@300;400;600",crimson:"Crimson+Pro:ital,wght@0,400;1,400",spectral:"Spectral:ital,wght@0,400;1,400",poppins:"Poppins:wght@300;400;600",inter:"Inter:wght@300;400;600",nunito:"Nunito:wght@300;400;600",merriweather:"Merriweather:wght@300;400;700"};
+    const _fk=localStorage.getItem("ccc_font")||"modern";
+    const _ff=_fm[_fk]||_fm.modern;
+    document.write('<link href="https://fonts.googleapis.com/css2?family='+_ff+'&display=swap" rel="stylesheet">');
+  </script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html,body { width:100%; height:100%; overflow:hidden; background:#050505; color:#EDE6D3; }
+    :root { --verse-font:'Playfair Display',serif; --verse-style:italic; --ref-font:'Outfit',sans-serif; }
+    body { display:flex; flex-direction:column; font-family:'Outfit',sans-serif; user-select:none; }
+
+    /* Scriptura: text shadow / outline rules — match display.html */
+    body.text-shadow-on #curText,
+    body.text-shadow-on #curRef,
+    body.text-shadow-on #nextTxt,
+    body.text-shadow-on #nextRef {
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.9);
+    }
+    body.text-outline-on #curText,
+    body.text-outline-on #curRef,
+    body.text-outline-on #nextTxt,
+    body.text-outline-on #nextRef {
+      -webkit-text-stroke: 1px rgba(0,0,0,0.8);
+    }
+
+    #topBar { display:flex; align-items:center; justify-content:space-between; padding:12px 28px; border-bottom:1px solid rgba(201,168,76,0.12); flex-shrink:0; }
+    .stage-label { font-size:10px; color:rgba(201,168,76,0.5); letter-spacing:0.2em; text-transform:uppercase; }
+    #clock { font-size:24px; font-weight:300; color:rgba(201,168,76,0.7); letter-spacing:0.06em; }
+
+    /* Stage message banner */
+    #stageMsg { display:none; padding:20px 32px; background:#C9A84C; border-bottom:3px solid #E2C46A; animation:msgFlash 0.8s ease-in-out infinite; flex-shrink:0; }
+    #stageMsg.active { display:block; }
+    #stageMsgText { font-size:clamp(1.6rem,4vw,3.2rem); font-weight:700; color:#0a0908; text-align:center; letter-spacing:0.04em; text-transform:uppercase; }
+    @keyframes msgFlash { 0%,100%{background:#C9A84C;} 50%{background:#E2C46A;} }
+
+    /* Main area: lyrics + optional chord panel */
+    #mainArea { flex:1; display:flex; overflow:hidden; min-height:0; }
+    #mainContent { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px 6vw; gap:16px; overflow:hidden; min-width:0; }
+    #curLabel { font-size:10px; color:rgba(201,168,76,0.35); letter-spacing:0.18em; text-transform:uppercase; }
+    #curRef { font-family:var(--ref-font); font-size:clamp(0.9rem,1.8vw,1.6rem); font-weight:500; letter-spacing:0.25em; text-transform:uppercase; color:#C9A84C; text-align:center; transition:opacity 0.3s; }
+    #curText { font-family:var(--verse-font); font-style:var(--verse-style); font-size:clamp(1.8rem,4vw,5rem); font-weight:400; line-height:1.45; color:rgba(240,232,212,0.96); text-align:center; max-width:900px; white-space:pre-wrap; transition:opacity 0.3s; }
+    .gold-div { width:70px; height:2px; background:linear-gradient(90deg,transparent,rgba(201,168,76,0.5),transparent); }
+
+    /* Chord panel */
+    #chordPanel { display:none; width:300px; flex-shrink:0; border-left:1px solid rgba(201,168,76,0.1); padding:24px 18px; overflow-y:auto; }
+    #chordPanel.active { display:flex; flex-direction:column; }
+    #chordLabel { font-size:9px; color:rgba(201,168,76,0.4); letter-spacing:0.16em; text-transform:uppercase; margin-bottom:10px; }
+    #chordText { font-family:'Courier New',monospace; font-size:15px; line-height:2; color:rgba(240,232,212,0.85); white-space:pre-wrap; }
+
+    /* Operator notes */
+    #notesBar { display:none; padding:10px 28px; flex-shrink:0; background:rgba(106,174,255,0.05); border-top:1px solid rgba(106,174,255,0.12); }
+    #notesBar.active { display:block; }
+    #notesLbl { font-size:9px; color:rgba(106,174,255,0.45); letter-spacing:0.14em; text-transform:uppercase; margin-bottom:3px; }
+    #notesTxt { font-size:14px; color:rgba(106,174,255,0.75); line-height:1.5; }
+
+    /* Next section */
+    #nextSection { padding:12px 28px; border-top:1px solid rgba(201,168,76,0.08); flex-shrink:0; opacity:0.35; display:none; }
+    #nextLbl { font-size:9px; color:rgba(201,168,76,0.4); letter-spacing:0.16em; text-transform:uppercase; margin-bottom:3px; }
+    #nextRef { font-family:var(--ref-font); font-size:12px; font-weight:500; color:#C9A84C; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:2px; }
+    #nextTxt { font-family:var(--verse-font); font-style:var(--verse-style); font-size:14px; line-height:1.5; color:rgba(240,232,212,0.7); white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+    /* Countdown */
+    #cdOverlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(5,5,5,0.97); z-index:100; opacity:0; pointer-events:none; transition:opacity 0.5s; }
+    #cdOverlay.active { opacity:1; pointer-events:auto; }
+    #cdLabel { font-size:14px; color:rgba(201,168,76,0.45); letter-spacing:0.25em; text-transform:uppercase; margin-bottom:20px; }
+    #cdTime { font-size:clamp(6rem,18vw,16rem); font-weight:300; color:#C9A84C; letter-spacing:0.04em; line-height:1; }
+    #cdTime.warning { color:#e06060; }
+    #hint { position:fixed; bottom:10px; left:16px; font-size:10px; color:rgba(255,255,255,0.12); opacity:0; transition:opacity 0.3s; cursor:pointer; }
+    body:hover #hint { opacity:1; }
+  </style>
+</head>
+<body>
+  <div id="topBar"><span class="stage-label">Stage Display</span><div id="clock">--:--:--</div></div>
+  <div id="stageMsg"><div id="stageMsgText"></div></div>
+  <div id="mainArea">
+    <div id="mainContent">
+      <div id="curLabel">Now on screen</div>
+      <div id="curRef"></div>
+      <div class="gold-div"></div>
+      <div id="curText" style="opacity:0.3;font-style:normal;font-family:'Outfit',sans-serif;font-size:1.2rem;color:rgba(255,255,255,0.25)">Waiting for content…</div>
+    </div>
+    <div id="chordPanel"><div id="chordLabel">Chord Chart</div><div id="chordText"></div></div>
+  </div>
+  <div id="notesBar"><div id="notesLbl">Operator Notes</div><div id="notesTxt"></div></div>
+  <div id="nextSection"><div id="nextLbl">Up Next</div><div id="nextRef"></div><div id="nextTxt"></div></div>
+  <div id="cdOverlay"><div id="cdLabel">Starting In</div><div id="cdTime">0:00</div></div>
+  <div id="hint" onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">Press F11 for fullscreen</div>
+
+  <script src="shared.js"></script>
+  <script>
+    // ── Clock ──────────────────────────────────────
+    function tick(){const n=new Date();document.getElementById('clock').textContent=[n.getHours(),n.getMinutes(),n.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');}
+    setInterval(tick,1000);tick();
+
+    let curFont='fancy',lastKey='',lastRef='',lastTxt='';
+    let customFontDone=false;
+    function injectFont(){if(customFontDone)return;const s=document.createElement('style');s.textContent=`@font-face{font-family:'ChurchCustom';src:url('http://${window.location.host}/custom_font')format('woff2');}`;document.head.appendChild(s);customFontDone=true;}
+    function applyFont(k){if(k==='custom')injectFont();const f=FONTS[k]||FONTS.fancy;document.documentElement.style.setProperty('--verse-font',f.family);document.documentElement.style.setProperty('--verse-style',f.style);document.documentElement.style.setProperty('--ref-font',f.refFont);curFont=k;}
+
+    // ── Countdown ──────────────────────────────────
+    let cdInt=null;
+    function applyCd(cd){
+      const o=document.getElementById('cdOverlay'),t=document.getElementById('cdTime');
+      if(!cd||(cd.seconds<=0&&!cd.running)){o.classList.remove('active');if(cdInt){clearInterval(cdInt);cdInt=null;}return;}
+      let rem=cd.seconds;if(cd.running&&cd.startedAt)rem=Math.max(0,cd.seconds-((Date.now()/1000)-cd.startedAt));
+      if(rem<=0){o.classList.remove('active');return;}
+      o.classList.add('active');
+      function r(){let v=cd.seconds;if(cd.running&&cd.startedAt)v=Math.max(0,cd.seconds-((Date.now()/1000)-cd.startedAt));if(v<=0){o.classList.remove('active');if(cdInt){clearInterval(cdInt);cdInt=null;}return;}t.textContent=Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');t.classList.toggle('warning',v<=30);}
+      r();if(cd.running){if(cdInt)clearInterval(cdInt);cdInt=setInterval(r,200);}else if(cdInt){clearInterval(cdInt);cdInt=null;}
+    }
+
+    // ── Apply full state ───────────────────────────
+    // Scriptura: text style + effects (match display.html)
+    function applyStyleStateStage(d) {
+      const textEls = ["curText","curRef","nextTxt","nextRef"]
+        .map(id => document.getElementById(id)).filter(Boolean);
+      textEls.forEach(el => el.style.color = d.textColor || "");
+      if (d.textBold   !== undefined) textEls.forEach(el => el.style.fontWeight = d.textBold   ? "700" : "400");
+      if (d.textItalic !== undefined) textEls.forEach(el => el.style.fontStyle  = d.textItalic ? "italic" : "normal");
+    }
+    function applyTextEffectsStage(d) {
+      document.body.classList.toggle("text-shadow-on",  !!d.textShadow);
+      document.body.classList.toggle("text-outline-on", !!d.textOutline);
+    }
+
+    async function applyState(d){
+      if(d.font&&d.font!==curFont)applyFont(d.font);
+      applyStyleStateStage(d);
+      applyTextEffectsStage(d);
+      applyCd(d.countdown);
+      // Stage message
+      const mb=document.getElementById('stageMsg'),mt=document.getElementById('stageMsgText');
+      if(d.stageMessage&&d.stageMessage.trim()){mt.textContent=d.stageMessage;mb.classList.add('active');}else{mb.classList.remove('active');}
+      // Chords
+      const cp=document.getElementById('chordPanel'),ct=document.getElementById('chordText');
+      if(d.chordChart&&d.chordChart.trim()){ct.textContent=d.chordChart;cp.classList.add('active');}else{cp.classList.remove('active');}
+      // Notes
+      const nb=document.getElementById('notesBar'),nt=document.getElementById('notesTxt');
+      if(d.operatorNotes&&d.operatorNotes.trim()){nt.textContent=d.operatorNotes;nb.classList.add('active');}else{nb.classList.remove('active');}
+
+      const vis=d.stageVisible!==undefined?d.stageVisible:true;
+      const dispVis=d.displayVisible!==undefined?d.displayVisible:d.visible;
+      const key=[d.verse||'',d.translation||'kjv',d.isCustom?'1':'0',d.customTitle||'',d.customSubtitle||''].join('|');
+      if(!vis){document.getElementById('curRef').textContent='';document.getElementById('curText').textContent='Stage Hidden';document.getElementById('curText').style.opacity='0.15';lastKey='';return;}
+      if(dispVis&&key!==lastKey){
+        lastKey=key;let ref='',text='';
+        if(d.isCustom){ref=d.customTitle||'';text=d.customSubtitle||'';}
+        else{const r=await fetchVerse(d.verse,d.translation||'kjv').catch(()=>null);if(r){ref=r.ref;text=r.text;}}
+        const re=document.getElementById('curRef'),te=document.getElementById('curText');
+        re.style.opacity='0';te.style.opacity='0';await new Promise(r=>setTimeout(r,280));
+        if(text){re.textContent=ref.toUpperCase();te.textContent=text;te.style.fontFamily='';te.style.fontStyle='';te.style.fontSize='';te.style.color='';lastRef=ref;lastTxt=text;applyStyleStateStage(d);}
+        await new Promise(r=>setTimeout(r,40));re.style.opacity='1';te.style.opacity='1';fitText();
+      }
+      if(!dispVis){document.getElementById('curRef').textContent='';document.getElementById('curText').textContent='Display Hidden';document.getElementById('curText').style.opacity='0.15';lastKey='';}
+    }
+    function fitText(){
+      const el=document.getElementById('curText'),c=document.getElementById('mainContent');if(!el||!c)return;
+      el.style.fontSize='';const a=c.clientHeight-160;if(el.scrollHeight<=a)return;
+      let lo=14,hi=parseFloat(getComputedStyle(el).fontSize);
+      for(let i=0;i<12;i++){const m=(lo+hi)/2;el.style.fontSize=m+'px';if(el.scrollHeight<=a)lo=m;else hi=m;}
+      el.style.fontSize=lo+'px';
+    }
+    function connectSSE(){
+      const es=new EventSource('http://'+window.location.host+'/api/events');
+      let lastRefreshStage = null;
+      es.onmessage=async e=>{
+        try {
+          const d = JSON.parse(e.data);
+          if (d._refreshStage !== undefined && lastRefreshStage !== null && d._refreshStage !== lastRefreshStage) { location.reload(); return; }
+          lastRefreshStage = d._refreshStage !== undefined ? d._refreshStage : lastRefreshStage;
+          await applyState(d);
+        } catch {}
+      };
+      es.onerror=()=>{es.close();setTimeout(connectSSE,3000);};
+    }
+    // Scriptura v2: fetch full state on load so stage.html refresh restores content
+    async function loadInitialStateStage(){
+      try {
+        const r = await fetch('http://'+window.location.host+'/api/state', {cache:'no-store'});
+        if (!r.ok) return;
+        await applyState(await r.json());
+      } catch {}
+    }
+    applyFont('fancy');applyCustomLogo();window.addEventListener('resize',fitText);loadInitialStateStage();connectSSE();
+
+  // Auto-fullscreen if opened with ?fs=1
+  if (new URLSearchParams(window.location.search).get('fs') === '1') {
+    setTimeout(function() {
+      var el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }, 300);
+  }
+
+  // Hide hint when fullscreen
+  document.addEventListener('fullscreenchange', function() {
+    document.getElementById('hint').style.display = document.fullscreenElement ? 'none' : '';
+  });
+  </script>
+</body>
+</html>
