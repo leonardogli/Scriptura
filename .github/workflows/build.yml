@@ -57,18 +57,20 @@ jobs:
         run: pip install pyinstaller pystray pillow
 
       - name: Generate icon.icns from logo.png
-        shell: python3
+        shell: bash
         run: |
+          python3 -c "
           import subprocess, os
           from PIL import Image
-          img = Image.open("logo.png").convert("RGBA")
-          iconset = "icon.iconset"
+          img = Image.open('logo.png').convert('RGBA')
+          iconset = 'icon.iconset'
           os.makedirs(iconset, exist_ok=True)
           for size in [16, 32, 64, 128, 256, 512]:
-              img.resize((size, size), Image.LANCZOS).save(f"{iconset}/icon_{size}x{size}.png")
-              img.resize((size*2, size*2), Image.LANCZOS).save(f"{iconset}/icon_{size}x{size}@2x.png")
-          subprocess.run(["iconutil", "-c", "icns", iconset, "-o", "icon.icns"], check=True)
-          print("icon.icns created")
+              img.resize((size, size), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}.png')
+              img.resize((size*2, size*2), Image.LANCZOS).save(f'{iconset}/icon_{size}x{size}@2x.png')
+          subprocess.run(['iconutil', '-c', 'icns', iconset, '-o', 'icon.icns'], check=True)
+          print('icon.icns created')
+          "
 
       - name: Build macOS app
         run: pyinstaller scriptura.spec
@@ -109,12 +111,13 @@ jobs:
         run: pip install pyinstaller pystray pillow
 
       - name: Generate icon.png
-        shell: python3
         run: |
+          python3 -c "
           from PIL import Image
-          img = Image.open("logo.png").convert("RGBA")
-          img.resize((256, 256), Image.LANCZOS).save("icon.png")
-          print("icon.png created")
+          img = Image.open('logo.png').convert('RGBA')
+          img.resize((256, 256), Image.LANCZOS).save('icon.png')
+          print('icon.png created')
+          "
 
       - name: Build Linux binary
         run: pyinstaller scriptura.spec
