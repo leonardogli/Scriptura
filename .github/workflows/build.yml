@@ -3,11 +3,10 @@ name: Build Scriptura
 on:
   push:
     tags:
-      - "v*"          # trigger on version tags like v2.0
-  workflow_dispatch:  # or manually from the Actions tab
+      - "v*"
+  workflow_dispatch:
 
 jobs:
-  # ── Windows .exe ────────────────────────────────────────────────────────
   build-windows:
     runs-on: windows-latest
     steps:
@@ -22,14 +21,13 @@ jobs:
         run: pip install pyinstaller pystray pillow
 
       - name: Generate icon.ico from logo.png
+        shell: python
         run: |
-          python - <<'EOF'
           from PIL import Image
           img = Image.open("logo.png").convert("RGBA")
           sizes = [(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)]
           img.save("icon.ico", format="ICO", sizes=sizes)
           print("icon.ico created")
-          EOF
 
       - name: Build Windows exe
         run: pyinstaller scriptura.spec
@@ -45,7 +43,6 @@ jobs:
           name: Scriptura-Windows
           path: dist/Scriptura-Windows.zip
 
-  # ── macOS .app ──────────────────────────────────────────────────────────
   build-macos:
     runs-on: macos-latest
     steps:
@@ -60,11 +57,10 @@ jobs:
         run: pip install pyinstaller pystray pillow
 
       - name: Generate icon.icns from logo.png
+        shell: python3
         run: |
-          python3 - <<'EOF'
           import subprocess, os
           from PIL import Image
-
           img = Image.open("logo.png").convert("RGBA")
           iconset = "icon.iconset"
           os.makedirs(iconset, exist_ok=True)
@@ -73,7 +69,6 @@ jobs:
               img.resize((size*2, size*2), Image.LANCZOS).save(f"{iconset}/icon_{size}x{size}@2x.png")
           subprocess.run(["iconutil", "-c", "icns", iconset, "-o", "icon.icns"], check=True)
           print("icon.icns created")
-          EOF
 
       - name: Build macOS app
         run: pyinstaller scriptura.spec
@@ -89,7 +84,6 @@ jobs:
           name: Scriptura-macOS
           path: dist/Scriptura-macOS.zip
 
-  # ── Linux binary ────────────────────────────────────────────────────────
   build-linux:
     runs-on: ubuntu-latest
     steps:
@@ -114,14 +108,13 @@ jobs:
       - name: Install Python dependencies
         run: pip install pyinstaller pystray pillow
 
-      - name: Generate icon.png (ensure it exists)
+      - name: Generate icon.png
+        shell: python3
         run: |
-          python3 - <<'EOF'
           from PIL import Image
           img = Image.open("logo.png").convert("RGBA")
           img.resize((256, 256), Image.LANCZOS).save("icon.png")
           print("icon.png created")
-          EOF
 
       - name: Build Linux binary
         run: pyinstaller scriptura.spec
@@ -137,7 +130,6 @@ jobs:
           name: Scriptura-Linux
           path: dist/Scriptura-Linux.tar.gz
 
-  # ── Create GitHub Release with all 3 artifacts ─────────────────────────
   release:
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
